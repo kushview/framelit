@@ -17,21 +17,29 @@ void setNSWindowLevel(void* nativeWindowHandle, int level);
 // Call this once after the window is shown.
 void setWindowHidesOnDeactivate(void* nativeWindowHandle, bool hides);
 
-// Proactively checks screen recording permission and triggers the macOS TCC
-// consent prompt if not yet granted. Call once at app startup (before any
-// QScreenCapture usage) so the system dialog appears at a predictable moment
-// rather than racing with the first recording attempt.
-// Returns true if permission is already granted, false otherwise.
+// Permission status — never prompts. Safe to call any time on the main thread.
+// Note: screen recording usually only reads as granted after a relaunch.
+bool hasScreenRecordingPermission();
+bool hasAccessibilityPermission();
+bool hasMicrophonePermission();
+
+// True while the microphone prompt has never been answered, i.e. requesting
+// will show the system dialog. False once granted or denied.
+bool canPromptForMicrophone();
+
+// Permission requests — only call these from an explicit user action (the
+// Permissions dialog), one at a time: macOS shows a single TCC dialog at once.
+// Each returns true if the permission is already granted.
+
+// Shows the screen recording consent prompt. macOS only shows it the first
+// time; after that the user must enable the app in System Settings.
 bool requestScreenRecordingPermission();
 
-// Checks Accessibility permission (required for CGEventTap global hotkeys).
-// If not granted, opens the System Settings Accessibility pane so the user
-// can add the app. Returns true if already trusted.
+// Shows the Accessibility prompt, which offers to open System Settings
+// (required for CGEventTap global hotkeys).
 bool requestAccessibilityPermission();
 
-// Requests microphone access via AVCaptureDevice so the system TCC prompt
-// appears at startup rather than silently failing when recording begins.
-// Returns true if already granted.
+// Shows the microphone prompt if it has never been answered.
 bool requestMicrophonePermission();
 
 // Returns the CGWindowID (window server ID) for a native macOS window handle.

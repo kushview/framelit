@@ -39,6 +39,10 @@ Actions::Actions(QObject* parent)
     openPreview = new QAction(QStringLiteral("Preview"), this);
     openOutputDir = new QAction(QStringLiteral("Open Folder"), this);
     preferences = new QAction(QStringLiteral("Settings\u2026"), this);
+    permissions = new QAction(QStringLiteral("Permissions\u2026"), this);
+#ifndef Q_OS_MACOS
+    permissions->setVisible(false); // only macOS has permissions to manage
+#endif
     showHide    = new QAction(QString(), this);
     quit        = new QAction(QStringLiteral("Quit"), this);
 
@@ -51,6 +55,7 @@ Actions::Actions(QObject* parent)
     connect(openPreview, &QAction::triggered, this, &Actions::openPreviewRequested);
     connect(openOutputDir, &QAction::triggered, this, &Actions::openOutputDirRequested);
     connect(preferences, &QAction::triggered, this, &Actions::preferencesRequested);
+    connect(permissions, &QAction::triggered, this, &Actions::permissionsRequested);
     connect(quit,        &QAction::triggered, this, &Actions::quitRequested);
 
     connect(formatGif, &QAction::triggered, this,

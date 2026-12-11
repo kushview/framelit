@@ -5,25 +5,42 @@
 #import <AVFoundation/AVFoundation.h>
 #import <CoreGraphics/CoreGraphics.h>
 
+bool hasScreenRecordingPermission()
+{
+    return CGPreflightScreenCaptureAccess();
+}
+
+bool hasAccessibilityPermission()
+{
+    return AXIsProcessTrusted();
+}
+
+bool hasMicrophonePermission()
+{
+    return [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeAudio]
+        == AVAuthorizationStatusAuthorized;
+}
+
+bool canPromptForMicrophone()
+{
+    return [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeAudio]
+        == AVAuthorizationStatusNotDetermined;
+}
+
 bool requestScreenRecordingPermission()
 {
-    // CGPreflightScreenCaptureAccess / CGRequestScreenCaptureAccess are
-    // available since macOS 10.15 (Catalina). They interact with TCC directly:
-    // preflight returns the current grant status without prompting, and
-    // request shows the system consent dialog if not yet decided.
-    if (CGPreflightScreenCaptureAccess()) {
-        return true; // already granted
-    }
-    // Trigger the "Allow to record your screen?" system prompt.
-    // The call returns false initially (permission is async); the app should
-    // check again after the user responds.
+    if (hasScreenRecordingPermission())
+        return true;
+    // Shows the "record your screen" prompt (first time only) and adds the app
+    // to the Screen Recording list in System Settings. Returns before the user
+    // answers; the grant normally takes effect after a relaunch.
     CGRequestScreenCaptureAccess();
     return false;
 }
 
 bool requestAccessibilityPermission()
 {
-    if (AXIsProcessTrusted())
+    if (hasAccessibilityPermission())
         return true;
     // Passing kAXTrustedCheckOptionPrompt: true opens System Settings >
     // Privacy & Security > Accessibility so the user can add the app.
@@ -34,11 +51,9 @@ bool requestAccessibilityPermission()
 
 bool requestMicrophonePermission()
 {
-    AVAuthorizationStatus status =
-        [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeAudio];
-    if (status == AVAuthorizationStatusAuthorized)
+    if (hasMicrophonePermission())
         return true;
-    if (status == AVAuthorizationStatusNotDetermined)
+    if (canPromptForMicrophone())
         [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio completionHandler:^(BOOL) {}];
     return false;
 }

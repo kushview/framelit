@@ -65,6 +65,7 @@ void SystemTray::buildMenu(Actions* actions)
     // App actions
     m_menu->addAction(actions->openPreview);
     m_menu->addAction(actions->preferences);
+    m_menu->addAction(actions->permissions);
     m_menu->addAction(actions->showHide);
     m_menu->addSeparator();
     m_menu->addAction(actions->quit);

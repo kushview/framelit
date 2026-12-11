@@ -57,6 +57,7 @@ public:
     QAction* openPreview = nullptr;   // open preview/edit window
     QAction* openOutputDir = nullptr; // open the configured output directory
     QAction* preferences = nullptr;   // open the Preferences dialog
+    QAction* permissions = nullptr;   // open the Permissions dialog (macOS only; hidden elsewhere)
     QAction* showHide    = nullptr;   // toggle capture UI window visibility
     QAction* quit        = nullptr;   // quit the application
 
@@ -73,6 +74,7 @@ signals:
     void openPreviewRequested();
     void openOutputDirRequested();
     void preferencesRequested();
+    void permissionsRequested();
     void quitRequested();
 
 private:

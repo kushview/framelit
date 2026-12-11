@@ -42,6 +42,7 @@ void MainMenu::buildMenu(Actions* actions)
     app->addAction(actions->hiDpi);
     app->addSeparator();
     app->addAction(actions->preferences);
+    app->addAction(actions->permissions);
     app->addSeparator();
     app->addAction(actions->quit);
 }

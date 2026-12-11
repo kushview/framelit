@@ -25,7 +25,9 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QMessageBox>
+#include <QProcess>
 #include <QScreen>
+#include <QSettings>
 #include <QThread>
 #include <QUrl>
 #include <qwindowdefs.h>
@@ -90,19 +92,6 @@ AppController::~AppController()
 
 void AppController::start()
 {
-#ifdef Q_OS_MAC
-    // Request permissions serially — macOS shows only one TCC dialog at a time.
-    // CGRequestScreenCaptureAccess() is async (returns before the dialog is dismissed),
-    // so if we fire both at once the Accessibility request opens System Preferences
-    // silently behind the screen recording dialog and is never seen.
-    // Strategy: request screen recording first. If it's already granted, request
-    // accessibility. If not, stop — the user will see the screen recording dialog
-    // now and get the accessibility request on the next launch.
-    if (requestScreenRecordingPermission())
-        requestAccessibilityPermission();
-    requestMicrophonePermission();
-#endif
-
     m_captureWindow = new CaptureWindow(this);
     m_centerHandle  = new CenterHandle();
     m_closeButton   = new CloseButton();
@@ -141,6 +130,9 @@ void AppController::start()
     connect(m_actions, &Actions::openOutputDirRequested,      this, &AppController::onOpenOutputDirRequested);
     connect(m_actions, &Actions::preferencesRequested,        this, &AppController::onPreferencesRequested);
     connect(m_actions, &Actions::quitRequested,               []() { QApplication::quit(); });
+#ifdef Q_OS_MAC
+    connect(m_actions, &Actions::permissionsRequested,        this, &AppController::showPermissionsDialog);
+#endif
 
     m_editWindow    = new EditWindow(m_actions);
     m_editWindow->setOutputDir(m_settings.outputDir);
@@ -214,14 +206,13 @@ void AppController::start()
     m_captureWindow->setGeometry(m_region.rect);
 
 #ifdef Q_OS_MAC
-    m_hotkeyManager = new GlobalHotkeys(this);
-    connect(m_hotkeyManager, &GlobalHotkeys::growRequested,              this, &AppController::onGrowRequested);
-    connect(m_hotkeyManager, &GlobalHotkeys::shrinkRequested,            this, &AppController::onShrinkRequested);
-    connect(m_hotkeyManager, &GlobalHotkeys::followMouseToggleRequested, this, &AppController::onFollowMouseToggleRequested);
-    connect(m_hotkeyManager, &GlobalHotkeys::recordToggleRequested,      this, &AppController::onRecordToggleRequested);
-    connect(m_hotkeyManager, &GlobalHotkeys::showUiRequested,            this, [this]() {
-        setUiVisible(true);
+    // Re-check permissions whenever the app comes back to the front — typically
+    // after the user has been in System Settings granting one.
+    connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState s) {
+        if (s == Qt::ApplicationActive)
+            refreshPermissions();
     });
+    refreshPermissions(); // installs hotkeys now if Accessibility is already granted
 #endif
 
     // Follow-mouse pan timer — runs at 60 Hz during recording when enabled.
@@ -256,7 +247,122 @@ void AppController::start()
         emit regionChanged(m_region);
         m_controlBar->snapToRegion(targetRect);
     });
+
+#ifdef Q_OS_MAC
+    // Screen recording is required to do anything useful: explain it up front
+    // instead of letting the first recording fail.
+    if (!hasScreenRecordingPermission())
+        QTimer::singleShot(0, this, &AppController::showPermissionsDialog);
+#endif
 }
+
+#ifdef Q_OS_MAC
+namespace {
+
+QString requestedKey(Permission permission)
+{
+    return permission == Permission::ScreenRecording
+        ? QStringLiteral("permissions/screenRecordingRequested")
+        : QStringLiteral("permissions/accessibilityRequested");
+}
+
+void openPrivacyPane(const char* anchor)
+{
+    QDesktopServices::openUrl(QUrl(
+        QStringLiteral("x-apple.systempreferences:com.apple.preference.security?")
+        + QLatin1String(anchor)));
+}
+
+PermissionStatus currentPermissionStatus()
+{
+    PermissionStatus s;
+    s.screenRecording = hasScreenRecordingPermission();
+    s.accessibility   = hasAccessibilityPermission();
+    s.microphone      = hasMicrophonePermission();
+    s.screenRecordingRequested =
+        QSettings().value(requestedKey(Permission::ScreenRecording), false).toBool();
+    return s;
+}
+
+} // namespace
+
+void AppController::refreshPermissions()
+{
+    // Accessibility takes effect immediately — no relaunch needed for hotkeys.
+    if (!m_hotkeyManager && hasAccessibilityPermission())
+        installHotkeys();
+    if (m_permissionsDialog)
+        m_permissionsDialog->sync(currentPermissionStatus());
+}
+
+void AppController::showPermissionsDialog()
+{
+    if (!m_permissionsDialog) {
+        m_permissionsDialog = new PermissionsDialog();
+        m_permissionsDialog->setAttribute(Qt::WA_DeleteOnClose);
+        connect(m_permissionsDialog, &PermissionsDialog::grantRequested,
+                this, &AppController::grantPermission);
+        connect(m_permissionsDialog, &PermissionsDialog::relaunchRequested,
+                this, &AppController::relaunch);
+    }
+    refreshPermissions();
+    m_permissionsDialog->show();
+    m_permissionsDialog->raise();
+    m_permissionsDialog->activateWindow();
+}
+
+void AppController::grantPermission(Permission permission)
+{
+    // macOS shows each system prompt only once. The first Grant click shows it
+    // (which also lists Framelit in System Settings); later clicks open the
+    // matching System Settings pane so the user can flip the switch there.
+    switch (permission) {
+    case Permission::ScreenRecording:
+    case Permission::Accessibility: {
+        QSettings qs;
+        const QString key = requestedKey(permission);
+        const bool askedBefore = qs.value(key, false).toBool();
+        qs.setValue(key, true);
+        if (askedBefore)
+            openPrivacyPane(permission == Permission::ScreenRecording
+                                ? "Privacy_ScreenCapture" : "Privacy_Accessibility");
+        else if (permission == Permission::ScreenRecording)
+            requestScreenRecordingPermission();
+        else
+            requestAccessibilityPermission();
+        break;
+    }
+    case Permission::Microphone:
+        if (canPromptForMicrophone())
+            requestMicrophonePermission();
+        else
+            openPrivacyPane("Privacy_Microphone");
+        break;
+    }
+    refreshPermissions();
+}
+
+void AppController::relaunch()
+{
+    // .../Framelit.app/Contents/MacOS → .../Framelit.app
+    const QString bundle =
+        QDir(QCoreApplication::applicationDirPath() + QStringLiteral("/../..")).absolutePath();
+    if (QProcess::startDetached(QStringLiteral("/usr/bin/open"), { QStringLiteral("-n"), bundle }))
+        QApplication::quit();
+}
+
+void AppController::installHotkeys()
+{
+    m_hotkeyManager = new GlobalHotkeys(this);
+    connect(m_hotkeyManager, &GlobalHotkeys::growRequested,              this, &AppController::onGrowRequested);
+    connect(m_hotkeyManager, &GlobalHotkeys::shrinkRequested,            this, &AppController::onShrinkRequested);
+    connect(m_hotkeyManager, &GlobalHotkeys::followMouseToggleRequested, this, &AppController::onFollowMouseToggleRequested);
+    connect(m_hotkeyManager, &GlobalHotkeys::recordToggleRequested,      this, &AppController::onRecordToggleRequested);
+    connect(m_hotkeyManager, &GlobalHotkeys::showUiRequested,            this, [this]() {
+        setUiVisible(true);
+    });
+}
+#endif
 
 void AppController::syncActions()
 {
@@ -317,6 +423,14 @@ void AppController::onStartRequested()
 {
     if (!isIdleLikeState(m_state))
         return;
+
+#ifdef Q_OS_MAC
+    // Without screen recording the capture would just fail — explain instead.
+    if (!hasScreenRecordingPermission()) {
+        showPermissionsDialog();
+        return;
+    }
+#endif
 
     if (m_editWindow && m_editWindow->isVisible())
         m_editWindow->hide();
@@ -450,6 +564,16 @@ void AppController::onAudioChangeRequested(bool captureAudio)
     m_settings.captureAudio = captureAudio;
     saveSettings();
     syncActions();
+
+#ifdef Q_OS_MAC
+    // Ask for the microphone only when the user actually turns audio on.
+    if (captureAudio && !hasMicrophonePermission()) {
+        if (canPromptForMicrophone())
+            grantPermission(Permission::Microphone);
+        else
+            showPermissionsDialog(); // previously denied — explain where to fix it
+    }
+#endif
 }
 
 void AppController::onHiDpiChangeRequested(bool hiDpi)

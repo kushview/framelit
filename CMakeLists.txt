@@ -55,6 +55,7 @@ set(SOURCES
     src/ui/systemtray.cpp
     src/ui/actions.cpp
     src/ui/preferencesdialog.cpp
+    src/ui/permissionsdialog.cpp
     src/ui/timelinerange.cpp
     src/platform/screencapturebackend.hpp
 )
@@ -98,6 +99,7 @@ set(HEADERS
     src/ui/controlbar.hpp
     src/ui/editwindow.hpp
     src/ui/mainmenu.hpp
+    src/ui/permissionsdialog.hpp
     src/ui/timelinerange.hpp
 )
 

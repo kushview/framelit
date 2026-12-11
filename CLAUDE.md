@@ -43,6 +43,7 @@ The capture window is the product — it should feel like a fast utility, not an
 - **MainMenu** — owns the native `QMenuBar`; inserts shared `Actions`.
 - **EditWindow** — preview/edit surface: left output-file list, center `QGraphicsView` compositor, transport controls below.
 - **PreferencesDialog** — settings UI (extracted from ControlBar).
+- **PermissionsDialog** — macOS permission status + Grant buttons (see macOS Permissions).
 - **CenterHandle** / **CloseButton** — small overlay affordances.
 
 ### Capture → encode pipeline
@@ -95,20 +96,22 @@ This is the idiomatic Qt action-sharing model (same one Qt Creator uses internal
 
 ## macOS Permissions
 
-Any macOS permission (screen recording, accessibility, microphone, …) **must** be requested at the very top of `AppController::start()` via a dedicated `request*Permission()` function in `src/platform/macos_window.h`. Never trigger a permission prompt from a worker, a manager constructor, or anywhere else — they fire early so system dialogs appear at a predictable moment.
+Permissions are **never prompted at launch**. The user grants each one from `PermissionsDialog` (`src/ui/permissionsdialog.{hpp,cpp}`), so only one system dialog appears at a time, and only after the user asks for it.
 
-They are requested **serially, not all at once**: macOS (TCC) shows only one permission dialog at a time, and `CGRequestScreenCaptureAccess()` returns *before* its dialog is dismissed. Firing accessibility immediately after would open System Settings silently behind the screen-recording dialog, where the user never sees it. So screen recording is requested first; accessibility follows only once screen recording is already granted (otherwise it's requested on the next launch). Preserve this ordering when adding new permissions.
+| Permission | Needed for | Required? |
+|---|---|---|
+| Screen Recording | Capture | Yes |
+| Accessibility | Global hotkeys (`CGEventTap`) | No |
+| Microphone | Mic audio in MP4 | No |
 
-```cpp
-// AppController::start()
-#ifdef Q_OS_MAC
-    if (requestScreenRecordingPermission()) // async; returns before dialog closes
-        requestAccessibilityPermission();   // only if SR already granted
-    requestMicrophonePermission();
-#endif
-```
+- **Platform layer:** `src/platform/macos_window.hpp` has `has*Permission()` (status, never prompts) and `request*Permission()` (shows the system prompt). Call `request*` only from `AppController::grantPermission()`, in response to a user action. Never call it from a worker, a constructor, or at startup.
+- **Flow:** `AppController` owns it. It refreshes status whenever the app becomes active (`QGuiApplication::applicationStateChanged`) and pushes it into the dialog through `sync()`. The dialog emits `grantRequested` / `relaunchRequested`.
+- **System prompts appear only once.** The first Grant click shows the macOS prompt. Later clicks open the matching System Settings pane. Screen Recording and Accessibility remember the "already asked" state in `QSettings` (`permissions/*Requested`); Microphone reads it from `AVCaptureDevice`.
+- **Screen Recording usually needs a relaunch** before it reads as granted. The dialog offers **Relaunch Framelit** once it has been requested.
+- **Accessibility takes effect immediately.** `GlobalHotkeys` is created as soon as a refresh sees it granted.
+- **When the dialog opens:** at launch if Screen Recording is missing, when Record is pressed without it, when Mic is turned on after being denied, and from the **Permissions…** action (App menu and tray).
 
-Components that depend on a permission (e.g. `GlobalInputManager`) check `AXIsProcessTrusted()` / `CGPreflightScreenCaptureAccess()` at construction and silently degrade if not yet granted — they do **not** re-prompt.
+When adding a permission, add a row to `PermissionsDialog`, a `has`/`request` pair to `macos_window`, and a case to `grantPermission()`.
 
 ## Key Types
 

@@ -2,6 +2,7 @@
 
 #include <QFileInfo>
 #include <QObject>
+#include <QPointer>
 #include <QRect>
 #include <QScreen>
 #include <QSettings>
@@ -12,6 +13,7 @@
 
 #ifdef Q_OS_MACOS
 #include "globalhotkeys.hpp"
+#include "ui/permissionsdialog.hpp"
 #endif
 
 // Forward-declare Qt class outside namespace sc to avoid sc::QThread ambiguity
@@ -248,7 +250,16 @@ private:
   QString m_lastOutputPath;
 
 #ifdef Q_OS_MACOS
-  GlobalHotkeys *m_hotkeyManager = nullptr;
+  // Permissions — nothing prompts at launch; the user grants each one from
+  // PermissionsDialog. Status is re-checked whenever the app becomes active.
+  void refreshPermissions();     // install hotkeys if newly trusted; sync dialog
+  void showPermissionsDialog();
+  void grantPermission(Permission permission);
+  void relaunch();
+  void installHotkeys();
+
+  GlobalHotkeys *m_hotkeyManager = nullptr; // created once Accessibility is granted
+  QPointer<PermissionsDialog> m_permissionsDialog;
 #endif
 };
 
