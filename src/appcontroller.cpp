@@ -1038,7 +1038,7 @@ void AppController::applySettingsToUI()
 
 void AppController::loadSettings()
 {
-    QSettings qs; // uses app-wide identity set in main() (Kushview / Framelit)
+    QSettings qs; // uses app-wide identity set in main() (io.github.mfisher31.Framelit)
     m_settings = RecordingSettings::load(qs);
 
     // UI exposes GIF/MP4 only. Migrate any legacy WebM setting to MP4 so
@@ -1053,7 +1053,7 @@ void AppController::loadSettings()
 
 void AppController::saveSettings()
 {
-    QSettings qs; // uses app-wide identity set in main() (Kushview / Framelit)
+    QSettings qs; // uses app-wide identity set in main() (io.github.mfisher31.Framelit)
     m_settings.save(qs);
     qs.setValue("captureRect", m_region.rect);
 }

@@ -60,11 +60,11 @@ Requires Accessibility permission (System Settings → Privacy & Security → Ac
 ## Reset saved settings
 
 Framelit stores preferences (capture rect, output dir, format) via `QSettings` under the
-`Kushview` / `Framelit` domain:
+`io.github.mfisher31.Framelit` domain (the same as the bundle ID):
 
 ```sh
 # macOS
-defaults delete net.kushview.Framelit
+defaults delete io.github.mfisher31.Framelit
 ```
 
 ## Roadmap
@@ -74,4 +74,4 @@ today. **Sync** — cloud upload and shareable links — is planned and not yet 
 
 ## License
 
-Copyright © Kushview. See repository for license details.
+Copyright © 2026 Michael Fisher. See repository for license details.

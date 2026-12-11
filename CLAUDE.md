@@ -8,7 +8,9 @@ Framelit is a **Pro screen-capture app** built in C++/Qt6 — an always-on-top r
 
 The capture window is the product — it should feel like a fast utility, not an editor.
 
-> The code lives in `namespace sc {}` — historical, from the project's original "Screen Capture" name. Keep it: the QSettings/bundle identity and moc symbols depend on stability, not on matching the product name.
+> The code lives in `namespace sc {}` — historical, from the project's original "Screen Capture" name. Keep it; renaming is churn with no benefit. (It does not affect app identity.)
+
+**App identity:** `io.github.mfisher31.Framelit` everywhere — the bundle ID (`MACOSX_BUNDLE_GUI_IDENTIFIER` in `CMakeLists.txt`) and the macOS `QSettings` domain (org `Framelit`, org domain `mfisher31.github.io`, app `Framelit` in `main.cpp`). Keep them in step. macOS permission grants are tied to the bundle ID, so changing it after release resets them for every user.
 
 ## Build & Run
 
