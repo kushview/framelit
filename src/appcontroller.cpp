@@ -304,6 +304,15 @@ void AppController::showPermissionsDialog()
                 this, &AppController::grantPermission);
         connect(m_permissionsDialog, &PermissionsDialog::relaunchRequested,
                 this, &AppController::relaunch);
+
+        // Hide the capture UI while the dialog is open (like Preferences);
+        // bring it back on close only if it was showing before.
+        const bool uiWasVisible = m_captureWindow && m_captureWindow->isVisible();
+        setUiVisible(false);
+        connect(m_permissionsDialog, &QDialog::finished, this, [this, uiWasVisible]() {
+            if (uiWasVisible)
+                setUiVisible(true);
+        });
     }
     refreshPermissions();
     m_permissionsDialog->show();

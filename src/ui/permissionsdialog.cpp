@@ -11,7 +11,7 @@ namespace sc {
 PermissionsDialog::PermissionsDialog(QWidget* parent)
     : QDialog(parent)
 {
-    setWindowTitle(QStringLiteral("Permissions"));
+    setWindowTitle(QStringLiteral("Framelit - Permissions"));
     setWindowFlags(windowFlags() | Qt::WindowStaysOnTopHint);
 
     auto* vlay = new QVBoxLayout(this);

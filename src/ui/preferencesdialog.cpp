@@ -23,7 +23,7 @@ PreferencesDialog::PreferencesDialog(const RecordingSettings& settings,
                                      QWidget* parent)
     : QDialog(parent)
 {
-    setWindowTitle("Preferences");
+    setWindowTitle("Framelit - Preferences");
     setWindowFlags(windowFlags() | Qt::WindowStaysOnTopHint);
 
     auto* vlay = new QVBoxLayout(this);
