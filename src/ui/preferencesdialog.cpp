@@ -90,6 +90,11 @@ PreferencesDialog::PreferencesDialog(const RecordingSettings& settings,
         addSize(cb, "450\u00d7800",   {450,  800});
         addSize(cb, "720\u00d71280",  {720,  1280});
         addSize(cb, "1080\u00d71920", {1080, 1920});
+        // 4:3
+        cb->insertSeparator(cb->count());
+        addSize(cb, "800\u00d7600",   {800,  600});
+        addSize(cb, "1024\u00d7768",  {1024, 768});
+        addSize(cb, "1280\u00d7960",  {1280, 960});
         // Common GIF sizes
         cb->insertSeparator(cb->count());
         addSize(cb, "320\u00d7180 (GIF)",  {320, 180});

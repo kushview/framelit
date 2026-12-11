@@ -235,6 +235,14 @@ void AppController::start()
     }
     syncActions();
 
+    // A saved region may predate the current GIF preset; give it the preset's shape.
+    {
+        const QRect bounds = m_region.screen ? m_region.screen->geometry()
+                                             : QGuiApplication::primaryScreen()->geometry();
+        m_region = CaptureRegion{m_region.screen, withLockedAspect(m_region.rect, bounds)}
+                       .clampedTo(bounds);
+    }
+
     const QRect targetRect = m_region.rect;
     emit stateChanged(m_state);
     emit regionChanged(m_region);
@@ -496,8 +504,10 @@ void AppController::onRegionChanged(const QRect& rect)
         screen = m_region.screen ? m_region.screen
                                  : QGuiApplication::primaryScreen();
     m_region.screen = screen;
-    if (screen)
+    if (screen) {
+        m_region.rect = withLockedAspect(m_region.rect, screen->geometry());
         m_region = m_region.clampedTo(screen->geometry());
+    }
 
     // If the user dragged the window (not a hotkey resize), clear the latched
     // aspect so the next hotkey press re-latches from the new shape.
@@ -565,6 +575,7 @@ void AppController::onFormatChangeRequested(OutputFormat format)
     m_settings.format = format;
     saveSettings();
     syncActions();
+    reapplyRegionAspect();
 }
 
 void AppController::onAudioChangeRequested(bool captureAudio)
@@ -655,6 +666,7 @@ void AppController::onGifOutputSizeChangeRequested(QSize size)
         return;
     m_settings.gifOutputSize = size;
     saveSettings();
+    reapplyRegionAspect();
 }
 
 void AppController::onGifUseFrameSizeChangeRequested(bool on)
@@ -663,6 +675,7 @@ void AppController::onGifUseFrameSizeChangeRequested(bool on)
         return;
     m_settings.gifUseFrameSize = on;
     saveSettings();
+    reapplyRegionAspect();
 }
 
 void AppController::onOutputSizeChangeRequested(QSize size)
@@ -819,6 +832,37 @@ void AppController::onScreenshotRequested()
         }
         syncActions();
     });
+}
+
+double AppController::lockedRegionAspect() const
+{
+    if (m_settings.format != OutputFormat::Gif || m_settings.gifUseFrameSize)
+        return 0.0;
+    const QSize s = m_settings.gifOutputSize;
+    return s.height() > 0 ? double(s.width()) / s.height() : 0.0;
+}
+
+QRect AppController::withLockedAspect(QRect rect, const QRect& bounds) const
+{
+    const double aspect = lockedRegionAspect();
+    if (aspect <= 0.0)
+        return rect;
+    // Width leads (the grip and hotkeys drive width); if that makes the region
+    // taller than the screen, fit the height instead.
+    int w = rect.width();
+    int h = heightForAspect(w, aspect, CaptureWindow::kMinDimension);
+    if (h > bounds.height()) {
+        h = bounds.height();
+        w = qMax(CaptureWindow::kMinDimension, qRound(h * aspect));
+    }
+    rect.setSize(QSize(w, h));
+    return rect;
+}
+
+void AppController::reapplyRegionAspect()
+{
+    if (isIdleLikeState(m_state))
+        onRegionChanged(m_region.rect);
 }
 
 void AppController::applyResizeDelta(int delta)

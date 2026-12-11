@@ -219,6 +219,11 @@ private:
   void applyDemoMode();
   void applySettingsToUI();
   void applyResizeDelta(int delta);
+  // GIF with a fixed output size: the region keeps the preset's shape so the
+  // GIF is never letterboxed or stretched. 0 = no lock.
+  double lockedRegionAspect() const;
+  QRect withLockedAspect(QRect rect, const QRect &bounds) const;
+  void reapplyRegionAspect();
   void updateFollowTimer(); // start/stop m_followTimer based on state + flag
   void syncCenterHandleVisibility();
   void centerCaptureRegionAroundCursor();
