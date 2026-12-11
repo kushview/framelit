@@ -21,7 +21,7 @@ CenterHandle::CenterHandle(QWidget* parent)
     setAttribute(Qt::WA_TranslucentBackground, true);
     setAttribute(Qt::WA_NoSystemBackground, true);
     setFixedSize(kSize, kSize);
-    setCursor(Qt::SizeAllCursor);
+    setCursor(Qt::OpenHandCursor);
     setMouseTracking(true);
 
     m_wheelTimer.setSingleShot(true);
