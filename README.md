@@ -37,15 +37,60 @@ Run tests: `ctest --test-dir build --output-on-failure`
 
 ### macOS code signing
 
-The signing identity defaults to a developer certificate but is overridable at configure time:
+The signing identity defaults to ad-hoc (`-`) and is overridable at configure time:
 
 ```sh
-# Ad-hoc (local, no notarization):
+# Ad-hoc (the default; local only, no notarization):
 cmake -B build -DFRAMELIT_CODESIGN_IDENTITY=-
 
 # Your Developer ID (or set FRAMELIT_CODESIGN_IDENTITY in the environment):
 cmake -B build -DFRAMELIT_CODESIGN_IDENTITY="Developer ID Application: …"
 ```
+
+### Development: keep permissions across rebuilds
+
+**The problem:** macOS ties Screen Recording and Accessibility grants to the app's code signature. An ad-hoc signature is just a hash of that exact build, so **every rebuild invalidates your grants**. The Permissions dialog then shows *Not granted* even though Framelit is switched on in System Settings.
+
+**The fix:** sign your dev builds with a free self-signed certificate. macOS then ties grants to "this bundle ID, signed by this certificate", which stays the same across rebuilds, so you grant each permission once. No Apple account is needed.
+
+**1. Create the certificate (once per machine):**
+
+1. Open **Keychain Access** → menu **Keychain Access › Certificate Assistant › Create a Certificate…**
+2. **Name:** `Framelit Dev` · **Identity Type:** Self-Signed Root · **Certificate Type:** Code Signing
+3. Click **Create**, then **Done**. It goes into your *login* keychain.
+4. **Trust it for code signing** (required, because `codesign` refuses an untrusted certificate with "no identity found"): in Keychain Access, open the *login* keychain, double-click **Framelit Dev**, expand **Trust**, set **Code Signing** to **Always Trust**, close the window, and enter your password.
+
+Check that it's usable:
+
+```sh
+security find-identity -v -p codesigning   # must list "Framelit Dev"
+```
+
+If it's missing from that list, or listed with `CSSMERR_TP_NOT_TRUSTED` when you drop the `-v`, step 4 didn't take.
+
+**2. Build with it:**
+
+```sh
+cmake -B build -DFRAMELIT_CODESIGN_IDENTITY="Framelit Dev"
+cmake --build build
+```
+
+The setting is cached in `build/`, so you only pass it once per build directory.
+
+**3. Reset old grants and grant once:**
+
+```sh
+scripts/reset-permissions.sh   # clears grants left over from ad-hoc builds
+open build/Framelit.app        # then Permissions… → Grant each one
+```
+
+From now on, rebuilds keep their permissions.
+
+Notes:
+- **Signing prompt:** the first build may ask for keychain access to the certificate. Choose **Always Allow**.
+- **Network needed:** any identity other than `-` is signed with `--timestamp` and the hardened runtime, the same as release builds, so building needs a network connection for Apple's timestamp server.
+- **Local only:** a self-signed build can't be notarized or distributed. Releases are signed with a Developer ID certificate in CI.
+- **Still "Not granted" after a rebuild?** Run `codesign -dv build/Framelit.app 2>&1 | grep Authority`. It should print `Authority=Framelit Dev`. If it prints nothing, the build is still ad-hoc: re-run the `cmake -B build …` line above.
 
 ## Global Hotkeys (macOS)
 
