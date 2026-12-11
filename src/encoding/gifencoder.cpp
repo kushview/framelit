@@ -1,11 +1,9 @@
 #include "gifencoder.hpp"
-#include "../capture/cropgeometry.hpp"
 #include "../capture/framestore.hpp"
 #include "../imageutil.hpp"
 
 #include <QImage>
 #include <QDebug>
-#include <QScreen>
 
 #include <algorithm>
 #include <limits>
@@ -94,9 +92,6 @@ void GifEncoder::encode()
         QImage img = tf.image;
         if (img.isNull())
             continue;
-
-        // Crop using this frame's own region — handles a moving capture window.
-        img = img.copy(physicalCropRect(tf.region, img.size()));
 
         // Scale to output dimensions if needed.
         img = scaleImage(img, QSize(outW, outH), m_gifSettings.letterbox);

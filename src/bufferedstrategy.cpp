@@ -1,4 +1,5 @@
 #include "bufferedstrategy.hpp"
+#include "capture/cropgeometry.hpp"
 #include "encoding/gifencoder.hpp"
 #include "outputpath.hpp"
 
@@ -46,7 +47,9 @@ void BufferedStrategy::stopEncoderThread()
 
 void BufferedStrategy::onFrame(const QImage& image, const CaptureRegion& region)
 {
-    m_frameStore->addFrame(image, region);
+    // Crop now, not at encode time: the backend delivers whole-display frames,
+    // and buffering those would exhaust the byte budget within seconds.
+    m_frameStore->addFrame(image.copy(physicalCropRect(region, image.size())), region);
 }
 
 void BufferedStrategy::finish()
