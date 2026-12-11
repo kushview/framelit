@@ -92,6 +92,19 @@ Notes:
 - **Local only:** a self-signed build can't be notarized or distributed. Releases are signed with a Developer ID certificate in CI.
 - **Still "Not granted" after a rebuild?** Run `codesign -dv build/Framelit.app 2>&1 | grep Authority`. It should print `Authority=Framelit Dev`. If it prints nothing, the build is still ad-hoc: re-run the `cmake -B build …` line above.
 
+## Output size and 2×
+
+Pick an **output size** in Preferences (separately for GIF and for MP4/WebM). The **2×** button on the control bar (**Hi-Res** in the menus) decides what that size means:
+
+| 2× | File size | Use it when |
+|---|---|---|
+| **Off** | Exactly the output size you picked. Framelit scales the capture down for you. | You want a ready-to-use file at a known size. |
+| **On** | The output size × your display's scale (2× on Retina). An 800×450 setting gives a 1600×900 file. | You'll edit later and want room to zoom in or crop without losing sharpness. |
+
+Framelit always captures at your display's full resolution, so both modes start from the sharpest source. 2× only changes how big the file is.
+
+With a fixed GIF size, the capture region keeps that size's shape (resizing it keeps the proportions), so a GIF is never letterboxed or stretched. For GIF, **Use frame size** ignores the preset and uses the capture region's size instead: the region in points with 2× off, or every device pixel with 2× on.
+
 ## Global Hotkeys (macOS)
 
 Requires Accessibility permission (System Settings → Privacy & Security → Accessibility).
